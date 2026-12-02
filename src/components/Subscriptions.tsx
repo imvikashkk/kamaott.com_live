@@ -264,7 +264,25 @@ export default function SubscriptionsPage() {
       }
       const data = await res.json();
       if (data.success) {
-        // Hand off to SabPaisa's hosted checkout — it returns the browser to /api/payment/callback
+        const payForm = data.data.form as { action: string; fields: Record<string, string> } | undefined;
+        if (payForm?.action) {
+          // PayU: post the signed form straight from this page — no intermediate redirect page
+          const f = document.createElement('form');
+          f.method = 'POST';
+          f.action = payForm.action;
+          f.style.display = 'none';
+          for (const [name, value] of Object.entries(payForm.fields)) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            f.appendChild(input);
+          }
+          document.body.appendChild(f);
+          f.submit();
+          return;
+        }
+        // Other gateways: hand off to their hosted checkout URL
         window.location.href = data.data.redirectUrl;
       } else {
         setError(data.message ?? 'Payment failed. Try again.');

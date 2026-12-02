@@ -3,7 +3,7 @@ import pool from '@/lib/db';
 import { attributionVia, mappingIdOf } from '@/lib/attribution';
 import { verifyUserToken } from '@/lib/userAuth';
 import { createSabpaisaOrder } from '@/lib/sabpaisa';
-import { createPayuOrder } from '@/lib/payu';
+import { buildPayuForm, createPayuOrder } from '@/lib/payu';
 import { createPaytmOrder } from '@/lib/paytm';
 import { createBaOrder } from '@/lib/bagateway';
 import { activeGateway } from '@/lib/gateway';
@@ -133,10 +133,23 @@ export async function POST(req: NextRequest) {
       ],
     );
 
+    // PayU: hand the signed form to the browser so it posts straight to PayU from the plans page —
+    // no intermediate "Redirecting…" page. redirectUrl (our auto-submit page) stays as the fallback.
+    const form =
+      gateway === 'payu'
+        ? buildPayuForm({
+            txnId,
+            amount: Number(plan.price),
+            productInfo: plan.name ? `Plan ${plan.name}` : 'Subscription',
+            userId: Number(userId),
+            mobile: user.mobile ?? '',
+          })
+        : undefined;
+
     // The browser is redirected to the gateway's checkout (SabPaisa / BA gateway URL, or our PayU / Paytm form-post page)
     return NextResponse.json({
       success: true,
-      data: { txnId, amount: plan.price, redirectUrl: order.redirectUrl },
+      data: { txnId, amount: plan.price, redirectUrl: order.redirectUrl, form },
     });
   } catch (err) {
     console.error('payment/initiate error:', err);
