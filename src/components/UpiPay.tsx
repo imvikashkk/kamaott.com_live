@@ -227,8 +227,21 @@ export default function UpiPayPage() {
         Payment ka wait ho raha hai · <span className="tabular-nums">{mm}:{ss}</span>
       </p>
 
+      {/* Only Paytm and PhonePe can pay this merchant QR — say so before the buyer opens another app */}
+      <div
+        className="mt-4 rounded-lg px-3 py-2.5 flex items-center justify-center gap-2 flex-wrap text-[13px] font-extrabold text-white"
+        style={{ background: `${YELLOW}14`, border: `1.5px solid ${YELLOW}` }}
+      >
+        <span aria-hidden style={{ color: YELLOW }}>⚠</span>
+        Sirf
+        <span className="rounded px-1.5 py-1 bg-white"><PhonePeMark size={13} color={PHONEPE_PURPLE} /></span>
+        aur
+        <span className="rounded px-1.5 py-1 bg-white"><PaytmMark size={14} /></span>
+        support karta hai
+      </div>
+
       {/* QR — always shown: scan from another phone, or save it for PhonePe */}
-      <div className="mt-5 mx-auto w-[236px] rounded-xl bg-white p-2.5" style={{ boxShadow: `0 0 0 3px ${YELLOW}33` }}>
+      <div className="mt-4 mx-auto w-[236px] rounded-xl bg-white p-2.5" style={{ boxShadow: `0 0 0 3px ${YELLOW}33` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={order.qr} alt={`UPI QR for ₹${order.amount}`} width={216} height={216} className="block w-full h-auto" />
         <div className="mt-1.5 flex items-center justify-center gap-2 border-t border-black/10 pt-2">
@@ -238,7 +251,7 @@ export default function UpiPayPage() {
         </div>
       </div>
       <p className="m-0 mt-2.5 text-[12px] text-white/60">
-        Sirf <b className="text-white">Paytm</b> ya <b className="text-white">PhonePe</b> se scan karo · {order.links.payee}
+        QR scan karo · {order.links.payee}
       </p>
       <button
         onClick={() => downloadQr(order.qr, qrName)}
