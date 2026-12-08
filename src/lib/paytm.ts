@@ -25,7 +25,7 @@ const cipherName = (key: string) => (key.length === 32 ? 'aes-256-cbc' : key.len
 const hashWithSalt = (data: string, salt: string) =>
   crypto.createHash('sha256').update(`${data}|${salt}`).digest('hex') + salt;
 
-function generateSignature(data: string, key: string): string {
+export function generateSignature(data: string, key: string): string {
   const salt = crypto.randomBytes(3).toString('base64'); // 4 chars
   const c = crypto.createCipheriv(cipherName(key), key, IV);
   return c.update(hashWithSalt(data, salt), 'binary', 'base64') + c.final('base64');
@@ -43,7 +43,7 @@ function verifySignature(data: string, key: string, checksum: string): boolean {
 }
 
 // Form params → values sorted by key, joined with '|' ("null" counts as empty)
-const paramString = (params: Record<string, string>) =>
+export const paramString = (params: Record<string, string>) =>
   Object.keys(params)
     .sort()
     .map((k) => (params[k] && params[k].toLowerCase() !== 'null' ? params[k] : ''))

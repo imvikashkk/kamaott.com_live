@@ -6,6 +6,7 @@ import { createSabpaisaOrder } from '@/lib/sabpaisa';
 import { buildPayuForm, createPayuOrder } from '@/lib/payu';
 import { createPaytmOrder } from '@/lib/paytm';
 import { createBaOrder } from '@/lib/bagateway';
+import { createPaytmUpiOrder } from '@/lib/paytmUpi';
 import { activeGateway } from '@/lib/gateway';
 import { APP_ENV } from '@/lib/appEnv';
 
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
     const order =
       gateway === 'payu' ? await createPayuOrder(Number(plan.price), customer)
       : gateway === 'paytm' ? await createPaytmOrder(Number(plan.price), customer)
+      : gateway === 'paytmupi' ? createPaytmUpiOrder(Number(plan.price), customer)
       : gateway === 'ba' ? await createBaOrder(Number(plan.price), customer)
       : await createSabpaisaOrder(Number(plan.price), customer);
 
@@ -146,7 +148,7 @@ export async function POST(req: NextRequest) {
           })
         : undefined;
 
-    // The browser is redirected to the gateway's checkout (SabPaisa / BA gateway URL, or our PayU / Paytm form-post page)
+    // The browser is redirected to the gateway's checkout (SabPaisa / BA gateway URL, our PayU / Paytm form-post page, or our UPI pay page)
     return NextResponse.json({
       success: true,
       data: { txnId, amount: plan.price, redirectUrl: order.redirectUrl, form },

@@ -27,6 +27,7 @@ const GATEWAY_REQUIRED: Record<Gateway, string[]> = {
   sabpaisa: ['SABPAISA_CLIENT_CODE', 'SABPAISA_API_KEY', 'SABPAISA_SECRET_KEY'],
   payu: ['PAYU_KEY', 'PAYU_SALT'],
   paytm: ['PAYTM_MID', 'PAYTM_MERCHANT_KEY'],
+  paytmupi: ['PAYTM_UPI_MID', 'PAYTM_UPI_VPA'],
   ba: ['BA_GATEWAY_URL', 'BA_SITE_ID', 'BA_SECRET'],
 };
 

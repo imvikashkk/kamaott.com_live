@@ -55,7 +55,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {isTestEnv && (
           <div className="sticky top-0 z-[9999] bg-amber-400 py-1 text-center text-xs font-bold text-black">
-            TEST MODE: payments go to the {GATEWAY_LABEL[activeGateway()]} sandbox, no real money is charged
+            {activeGateway() === 'paytmupi'
+              ? 'TEST MODE: Paytm UPI has no sandbox, payments are real money'
+              : `TEST MODE: payments go to the ${GATEWAY_LABEL[activeGateway()]} sandbox, no real money is charged`}
           </div>
         )}
         {children}
