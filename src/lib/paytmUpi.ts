@@ -75,14 +75,15 @@ function upiQuery(orderId: string, amount: number): string {
 }
 
 export interface PaytmUpiLinks {
-  // Generic UPI intent — the QR encodes this too
+  // Generic UPI link — encoded in the QR
   upi: string;
   // Opens Paytm straight on the payment screen (Android + iOS)
   paytm: string;
   // Opens PhonePe's home — used after the QR image is saved, so the buyer scans it from the gallery
   phonepe: string;
-  // Google Pay (iOS needs the app scheme; Android also takes the generic link)
-  gpay: string;
+  // Experimental direct PhonePe intents (dev-only test buttons) — PhonePe may refuse them for merchant VPAs
+  phonepeIntent: string;
+  phonepePay: string;
   payee: string;
   vpa: string;
 }
@@ -94,7 +95,8 @@ export function paytmUpiLinks(orderId: string, amount: number): PaytmUpiLinks {
     upi: `upi://pay?${q}`,
     paytm: `paytmmp://cash_wallet?${q}&featuretype=money_transfer`,
     phonepe: 'phonepe://',
-    gpay: `tez://upi/pay?${q}`,
+    phonepeIntent: `intent://pay?${q}#Intent;scheme=upi;package=com.phonepe.app;end`,
+    phonepePay: `phonepe://pay?${q}`,
     payee: c.name,
     vpa: c.vpa,
   };

@@ -11,7 +11,8 @@ interface Links {
   upi: string;
   paytm: string;
   phonepe: string;
-  gpay: string;
+  phonepeIntent: string;
+  phonepePay: string;
   payee: string;
   vpa: string;
 }
@@ -27,6 +28,9 @@ interface Order {
 }
 
 type Device = 'android' | 'ios' | 'desktop';
+
+// Opens the PhonePe app on Android (Chrome sends the buyer to the Play Store if it isn't installed)
+const PHONEPE_ANDROID = 'intent://#Intent;scheme=phonepe;package=com.phonepe.app;end';
 
 function detectDevice(): Device {
   const ua = navigator.userAgent;
@@ -56,7 +60,6 @@ export default function UpiPayPage() {
   const [error, setError] = useState('');
   const [device, setDevice] = useState<Device>('desktop');
   const [left, setLeft] = useState<number | null>(null);
-  const [showQr, setShowQr] = useState(false);
   const [phonepeHint, setPhonepeHint] = useState(false);
   const doneRef = useRef(false);
   const busyRef = useRef(false);
@@ -149,11 +152,26 @@ export default function UpiPayPage() {
 
   const qrName = `pay-${txnId}.png`;
 
-  // PhonePe does not take intents for merchant QRs, but it scans a QR image: share the image straight to PhonePe,
-  // or (no share support) save it and open PhonePe so the buyer picks it from the gallery
+  // PhonePe does not take UPI intents for this merchant QR, but it scans a QR image from the gallery.
+  // Android: save the QR and open PhonePe straight away (a web page can't hand an image to one app directly).
+  // iOS: a saved data-URL image doesn't reach Photos, so the share sheet ("Save Image" / PhonePe) is used there.
   const payPhonePe = async () => {
     if (!order) return;
     setPhonepeHint(true);
+    if (device === 'ios') {
+      await shareQr();
+      return;
+    }
+    downloadQr(order.qr, qrName);
+    // Give the download a moment to start, still inside the tap's user-activation window
+    setTimeout(() => {
+      window.location.href = PHONEPE_ANDROID;
+    }, 600);
+  };
+
+  // Share sheet with the QR image — the buyer picks PhonePe (or any UPI app) and it scans the image
+  const shareQr = async () => {
+    if (!order) return;
     try {
       const file = await qrFile(order.qr, qrName);
       if (navigator.canShare?.({ files: [file] })) {
@@ -161,13 +179,13 @@ export default function UpiPayPage() {
         return;
       }
     } catch (e) {
-      // User closed the share sheet — leave the hint up, they can tap again
+      // User closed the share sheet — they can tap again
       if (e instanceof DOMException && e.name === 'AbortError') return;
     }
     downloadQr(order.qr, qrName);
     setTimeout(() => {
       window.location.href = order.links.phonepe;
-    }, 700);
+    }, 600);
   };
 
   const back = () => {
@@ -197,23 +215,6 @@ export default function UpiPayPage() {
   const mm = left !== null ? String(Math.floor(left / 60)).padStart(2, '0') : '--';
   const ss = left !== null ? String(left % 60).padStart(2, '0') : '--';
 
-  const qrBlock = (
-    <div className="mt-4">
-      <div className="mx-auto w-[220px] rounded-lg bg-white p-2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={order.qr} alt={`UPI QR for ₹${order.amount}`} width={204} height={204} className="block w-full h-auto" />
-      </div>
-      <p className="m-0 mt-2 text-[12px] text-white/55">Kisi bhi UPI app se scan karo · {order.links.payee}</p>
-      <button
-        onClick={() => downloadQr(order.qr, qrName)}
-        className="mt-2 text-[12px] font-bold underline cursor-pointer bg-transparent border-0"
-        style={{ color: YELLOW }}
-      >
-        QR download karo
-      </button>
-    </div>
-  );
-
   return (
     <Shell>
       <p className="m-0 text-[11px] font-extrabold uppercase tracking-[.22em]" style={{ color: RED }}>
@@ -226,29 +227,80 @@ export default function UpiPayPage() {
         Payment ka wait ho raha hai · <span className="tabular-nums">{mm}:{ss}</span>
       </p>
 
-      {mobile ? (
+      {/* QR — always shown: scan from another phone, or save it for PhonePe */}
+      <div className="mt-5 mx-auto w-[236px] rounded-xl bg-white p-2.5" style={{ boxShadow: `0 0 0 3px ${YELLOW}33` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={order.qr} alt={`UPI QR for ₹${order.amount}`} width={216} height={216} className="block w-full h-auto" />
+        <div className="mt-1.5 flex items-center justify-center gap-2 border-t border-black/10 pt-2">
+          <PaytmMark size={15} />
+          <span className="text-[11px] font-semibold text-black/40">ya</span>
+          <PhonePeMark size={14} color={PHONEPE_PURPLE} />
+        </div>
+      </div>
+      <p className="m-0 mt-2.5 text-[12px] text-white/60">
+        Sirf <b className="text-white">Paytm</b> ya <b className="text-white">PhonePe</b> se scan karo · {order.links.payee}
+      </p>
+      <button
+        onClick={() => downloadQr(order.qr, qrName)}
+        className="mt-1.5 text-[12px] font-bold underline cursor-pointer bg-transparent border-0"
+        style={{ color: YELLOW }}
+      >
+        QR download karo
+      </button>
+
+      {mobile && (
         <>
-          <div className="mt-5 flex flex-col gap-2.5">
-            <AppButton href={order.links.paytm} primary label="Paytm se pay karo" />
-            <AppButton onClick={payPhonePe} label="PhonePe se pay karo" />
+          <div className="mt-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[.18em] text-white/40">
+            <span className="h-px flex-1" style={{ background: LINE }} /> Ya seedha app se <span className="h-px flex-1" style={{ background: LINE }} />
+          </div>
+          <div className="mt-3 flex flex-col gap-2.5">
+            <a
+              href={order.links.paytm}
+              className="w-full h-14 rounded-lg inline-flex items-center justify-center gap-2 no-underline cursor-pointer"
+              style={{ background: '#fff', border: `2px solid ${PAYTM_SKY}`, boxShadow: `0 4px 14px ${PAYTM_SKY}40` }}
+            >
+              <PaytmMark size={22} />
+              <span className="text-[14px] font-extrabold" style={{ color: PAYTM_NAVY }}>se pay karo</span>
+            </a>
+            <button
+              type="button"
+              onClick={payPhonePe}
+              className="w-full h-14 rounded-lg inline-flex items-center justify-center gap-2 cursor-pointer"
+              style={{ background: PHONEPE_PURPLE, border: 0, boxShadow: `0 4px 14px ${PHONEPE_PURPLE}66` }}
+            >
+              <PhonePeMark size={20} color="#fff" />
+              <span className="text-[14px] font-extrabold text-white">se pay karo</span>
+            </button>
             {phonepeHint && (
-              <p className="m-0 -mt-1 rounded-md px-3 py-2 text-left text-[12px] leading-snug text-white/75" style={{ background: 'rgba(250,204,21,.08)', border: `1px dashed ${YELLOW}` }}>
-                Share list mein <b>PhonePe</b> chuno — QR apne aap scan ho jayega. Share na khule to QR gallery mein save ho gaya hai:
-                PhonePe → <b>Scan</b> → gallery icon → QR chuno.
+              <p className="m-0 rounded-md px-3 py-2 text-left text-[12px] leading-snug text-white/75" style={{ background: `${PHONEPE_PURPLE}26`, border: `1px dashed ${PHONEPE_PURPLE}` }}>
+                {device === 'ios' ? (
+                  <>Share list mein <b>PhonePe</b> chuno — ya <b>Save Image</b> karke PhonePe → <b>Scan</b> → gallery icon → QR chuno.</>
+                ) : (
+                  <>
+                    QR gallery mein save ho gaya. PhonePe mein <b>Scan</b> → gallery icon → sabse naya QR chuno.{' '}
+                    <button type="button" onClick={shareQr} className="p-0 bg-transparent border-0 underline font-bold cursor-pointer" style={{ color: YELLOW }}>
+                      PhonePe nahi khula? Share karo
+                    </button>
+                  </>
+                )}
               </p>
             )}
-            <AppButton href={device === 'ios' ? order.links.gpay : order.links.upi} label={device === 'ios' ? 'Google Pay se pay karo' : 'GPay / koi bhi UPI app'} />
+            {process.env.NODE_ENV !== 'production' && (
+              // Dev-only: does PhonePe accept a direct intent for this VPA? If yes, the PhonePe button can skip the QR
+              <div className="rounded-md px-3 py-2 text-left" style={{ border: `1px dashed ${RED}` }}>
+                <p className="m-0 mb-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: RED }}>Test: PhonePe direct</p>
+                <div className="flex gap-2">
+                  <a href={order.links.phonepeIntent} className="flex-1 h-10 rounded-md text-[12px] font-bold inline-flex items-center justify-center no-underline text-white" style={{ border: `1px solid ${LINE}` }}>
+                    A: upi intent
+                  </a>
+                  <a href={order.links.phonepePay} className="flex-1 h-10 rounded-md text-[12px] font-bold inline-flex items-center justify-center no-underline text-white" style={{ border: `1px solid ${LINE}` }}>
+                    B: phonepe://pay
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
-          <button
-            onClick={() => setShowQr((v) => !v)}
-            className="mt-4 text-[12px] font-bold underline cursor-pointer bg-transparent border-0 text-white/60"
-          >
-            {showQr ? 'QR chhupao' : 'Dusre phone se scan karna hai? QR dikhao'}
-          </button>
-          {showQr && qrBlock}
         </>
-      ) : (
-        qrBlock
       )}
 
       <p className="m-0 mt-5 text-[11px] leading-snug text-white/40">
@@ -261,6 +313,28 @@ export default function UpiPayPage() {
   );
 }
 
+// Brand colours, used for text wordmarks (no logo files)
+const PAYTM_NAVY = '#002E6E';
+const PAYTM_SKY = '#00BAF2';
+const PHONEPE_PURPLE = '#5F259F';
+
+function PaytmMark({ size }: { size: number }) {
+  return (
+    <span className="font-black lowercase leading-none tracking-tight" style={{ fontSize: size, fontFamily: 'Arial, Helvetica, sans-serif' }} aria-label="Paytm">
+      <span style={{ color: PAYTM_NAVY }}>pay</span>
+      <span style={{ color: PAYTM_SKY }}>tm</span>
+    </span>
+  );
+}
+
+function PhonePeMark({ size, color }: { size: number; color: string }) {
+  return (
+    <span className="font-extrabold leading-none tracking-tight" style={{ fontSize: size, color, fontFamily: 'Arial, Helvetica, sans-serif' }} aria-label="PhonePe">
+      PhonePe
+    </span>
+  );
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="k-body min-h-[100dvh] flex items-center justify-center p-4">
@@ -268,21 +342,5 @@ function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
-  );
-}
-
-function AppButton({ href, onClick, label, primary }: { href?: string; onClick?: () => void; label: string; primary?: boolean }) {
-  const cls = 'w-full h-12 rounded-md text-[14px] font-extrabold cursor-pointer inline-flex items-center justify-center no-underline';
-  const style = primary
-    ? { background: YELLOW, color: INK, border: 0, boxShadow: `4px 4px 0 ${RED}` }
-    : { background: 'transparent', color: '#fff', border: `1.5px solid ${LINE}` };
-  return href ? (
-    <a href={href} className={cls} style={style}>
-      {label}
-    </a>
-  ) : (
-    <button type="button" onClick={onClick} className={cls} style={style}>
-      {label}
-    </button>
   );
 }
